@@ -9,8 +9,9 @@ abstract contract Auction {
         string SerialNumber;
     }
     // สถานะการประมูล
-    enum AuctionState { Started, Ended, Canceled }
+    enum AuctionState { STARTED, ENDED, CANCELLED }
     // client function
+    // ยื่นประมูลต้องส่งเงินมาด้วย
     // ยื่นประมูลต้องส่งเงินมาด้วย
     function bid() virtual external payable;
     //ดูยอดประมูลของผู้ประมูล

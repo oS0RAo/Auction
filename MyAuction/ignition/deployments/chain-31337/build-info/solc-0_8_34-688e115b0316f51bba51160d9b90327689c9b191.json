@@ -1,0 +1,52 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-688e115b0316f51bba51160d9b90327689c9b191",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.21.0"
+  },
+  "userSourceNameMap": {
+    "contracts/MyAuction.sol": "project/contracts/MyAuction.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/Auction.sol": {
+        "content": "// SPDX-License-Identifier: UNLICENSED\r\npragma solidity >=0.8.34 < 0.9.0;\r\nabstract contract Auction {\r\n    // เจ้าของ\r\n    address payable public owner;\r\n    // รายละเอียดสินค้า\r\n    struct Product {\r\n        string Brand;\r\n        string SerialNumber;\r\n    }\r\n    // สถานะการประมูล\r\n    enum AuctionState { STARTED, ENDED, CANCELLED }\r\n    // client function\r\n    // ยื่นประมูลต้องส่งเงินมาด้วย\r\n    // ยื่นประมูลต้องส่งเงินมาด้วย\r\n    function bid() virtual external payable;\r\n    //ดูยอดประมูลของผู้ประมูล\r\n    function getMyBid(address bidder) virtual external view returns (uint256);\r\n\r\n    //owner function\r\n    // จบการประมูล\r\n    function endAuction() virtual external;\r\n    //ยกเลิกการประมูล\r\n    function cancelAuction() virtual external;\r\n\r\n    //shared function\r\n    //ถอนเงิน\r\n    function withdraw() virtual external;\r\n    //ดูรายละเอียดสินค้า\r\n    function getProduct() virtual external view returns(string memory, string memory);\r\n\r\n    // event\r\n    //มีการประมูล\r\n    event BidEvent(address bidder, uint256 amount, uint256 timestamp);\r\n    //จบการประมูล\r\n    event EndedEvent(string message, uint256 timestamp);\r\n    //ยกเลิกการประมูล\r\n    event CanceledEvent(string message, uint256 timestamp);\r\n    //มีการถอนเงิน\r\n    event WithdrawEvent(address withdrawer, uint256 amount, uint256 timestamp);\r\n}"
+      },
+      "project/contracts/MyAuction.sol": {
+        "content": "// SPDX-License-Identifier: UNLICENSED\r\npragma solidity >=0.8.34 < 0.9.0;\r\n\r\nimport \"./Auction.sol\";\r\n\r\ncontract MyAuction is Auction {\r\n    Product public product;\r\n    AuctionState public STATE;\r\n    uint256 public endTime;\r\n    uint256 public highestBid;\r\n    address public highestBidder;\r\n    address[] public bidders;\r\n    bool public ownerWithdrawn;\r\n\r\n    mapping (address => uint) public bids;\r\n\r\n    modifier onlyOwner() {\r\n        require(msg.sender == owner, \"Only owner can call this function\");\r\n        _;\r\n    }\r\n\r\n    modifier notOwner() {\r\n        require(msg.sender != owner, \"Owner cannot call this function\");\r\n        _;\r\n    }\r\n\r\n    modifier onGoingAuction() {\r\n        require(STATE == AuctionState.STARTED, \"Auction is not ongoing\");\r\n        _;\r\n    }\r\n\r\n    constructor(string memory _brand, string memory _serialNumber, uint256 _duration) {\r\n        owner = payable(msg.sender);\r\n        product = Product(_brand, _serialNumber);\r\n        STATE = AuctionState.STARTED;\r\n        endTime = block.timestamp + (_duration * 1 minutes);\r\n    }\r\n\r\n    function bid() external payable override notOwner onGoingAuction {\r\n        require(block.timestamp < endTime, \"Auction time is over\");\r\n        require(msg.sender != highestBidder, \"You are already the highest bidder\");\r\n\r\n        uint256 newTotal = bids[msg.sender] + msg.value;\r\n        require(newTotal > highestBid, \"Bid must be higher than current highest bid\");\r\n\r\n        // บันทึกรายชื่อผู้ประมูลเฉพาะครั้งแรก\r\n        if (bids[msg.sender] == 0) {\r\n            bidders.push(msg.sender);\r\n        }\r\n\r\n        bids[msg.sender] = newTotal;\r\n        highestBid = newTotal;\r\n        highestBidder = msg.sender;\r\n\r\n        emit BidEvent(msg.sender, bids[msg.sender], block.timestamp);\r\n    }\r\n\r\n    function getMyBid(address bidder) external view override returns (uint256) {\r\n        return bids[bidder];\r\n    }\r\n\r\n    function endAuction() external override onlyOwner onGoingAuction {\r\n        require(block.timestamp >= endTime, \"Auction time has not ended yet\");\r\n        STATE = AuctionState.ENDED;\r\n        emit EndedEvent(\"Auction has ended\", block.timestamp);\r\n    }\r\n\r\n    function cancelAuction() external override onlyOwner onGoingAuction {\r\n        STATE = AuctionState.CANCELLED;\r\n        emit CanceledEvent(\"Auction has been canceled\", block.timestamp);\r\n    }\r\n\r\n    function withdraw() external override {\r\n        require(STATE != AuctionState.STARTED, \"Auction is still ongoing\");\r\n\r\n        uint256 amount;\r\n\r\n        if (msg.sender == owner) {\r\n            // เจ้าของถอนได้เฉพาะเมื่อประมูลจบปกติ (ได้เงินยอดสูงสุด)\r\n            require(STATE == AuctionState.ENDED, \"Owner can only withdraw after auction ended\");\r\n            require(!ownerWithdrawn, \"Owner already withdrawn\");\r\n            ownerWithdrawn = true;\r\n            amount = highestBid;\r\n        } else {\r\n            // ผู้ชนะไม่ได้เงินคืน เพราะเงินเป็นของเจ้าของ\r\n            if (STATE == AuctionState.ENDED) {\r\n                require(msg.sender != highestBidder, \"Highest bidder cannot withdraw\");\r\n            }\r\n            amount = bids[msg.sender];\r\n            require(amount > 0, \"Nothing to withdraw\");\r\n            bids[msg.sender] = 0; // ป้องกัน reentrancy: ตัดยอดก่อนโอน\r\n        }\r\n\r\n        (bool ok, ) = payable(msg.sender).call{value: amount}(\"\");\r\n        require(ok, \"Transfer failed\");\r\n\r\n        emit WithdrawEvent(msg.sender, amount, block.timestamp);\r\n    }\r\n\r\n    function getProduct() external view override\r\n    returns (string memory, string memory) {\r\n        return (product.Brand, product.SerialNumber);\r\n    }\r\n}"
+      }
+    }
+  }
+}
